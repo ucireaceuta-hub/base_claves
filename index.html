@@ -1,0 +1,3251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bóveda Offline v2 — Directorio Blindado de Claves</title>
+  <style>
+    /* ==========================================================================
+       1. SISTEMA DE DISEÑO OSCURO/PROFESIONAL DE ALTO CONTRASTE (SIN CDNs)
+       ========================================================================== */
+    :root {
+      --bg-canvas: #0b1120;
+      --bg-surface: #111827;
+      --bg-surface-2: #1e293b;
+      --bg-surface-3: #263348;
+      --bg-input: #0f172a;
+
+      --border-subtle: #1f2937;
+      --border-default: #334155;
+      --border-focus: #6366f1;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --accent-border: rgba(129, 140, 248, 0.4);
+
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.15);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.15);
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --danger-soft: rgba(239, 68, 68, 0.16);
+
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+      --shadow-md: 0 8px 20px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.65);
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 16px;
+      --radius-full: 9999px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: 0.94rem;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==========================================================================
+       2. PANTALLA DE BLOQUEO Y AUTENTICACIÓN MAESTRA
+       ========================================================================== */
+    .lock-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+      background: radial-gradient(circle at top center, #1e1b4b 0%, #0b1120 58%, #060913 100%);
+    }
+
+    .lock-card {
+      width: 100%;
+      max-width: 450px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: 2rem 1.75rem;
+      box-shadow: var(--shadow-lg);
+      animation: slideUp 0.25s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .lock-shield {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 1rem;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.75rem;
+      box-shadow: 0 10px 24px rgba(99, 102, 241, 0.35);
+    }
+
+    .lock-title {
+      text-align: center;
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin-bottom: 0.3rem;
+    }
+
+    .lock-subtitle {
+      text-align: center;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-bottom: 1.25rem;
+    }
+
+    .status-pills-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      margin-bottom: 1.4rem;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-full);
+      padding: 0.34rem 0.75rem;
+      text-align: center;
+    }
+
+    .status-pill.warning {
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+      background-color: rgba(245, 158, 11, 0.08);
+    }
+
+    .form-group {
+      margin-bottom: 1.05rem;
+    }
+
+    .form-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 0.38rem;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 0.7rem 2.75rem 0.7rem 0.9rem;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+    }
+
+    .form-input.no-icon {
+      padding-right: 0.9rem;
+    }
+
+    .form-input:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+    }
+
+    textarea.form-input {
+      resize: vertical;
+      min-height: 70px;
+      padding-right: 0.9rem;
+    }
+
+    .eye-btn {
+      position: absolute;
+      right: 0.45rem;
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .eye-btn:hover {
+      background-color: var(--bg-surface-2);
+      color: var(--text-primary);
+    }
+
+    .alert-box {
+      padding: 0.7rem 0.9rem;
+      border-radius: var(--radius-md);
+      font-size: 0.84rem;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+
+    .alert-danger {
+      background-color: var(--danger-soft);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .alert-warning {
+      background-color: var(--warning-soft);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 0.78rem 1rem;
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      color: #ffffff;
+      font-weight: 600;
+      border-radius: var(--radius-md);
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.35);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #4338ca, #4f46e5);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    .lock-footer {
+      margin-top: 1.35rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .link-btn {
+      color: #a5b4fc;
+      text-decoration: underline;
+      font-size: 0.8rem;
+      padding: 0.2rem;
+    }
+
+    .link-btn:hover {
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       3. CABECERA DE APLICACIÓN Y BARRA DE SEGURIDAD
+       ========================================================================== */
+    .app-header {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-default);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .header-inner {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 0.8rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      flex-shrink: 0;
+    }
+
+    .brand-info h1 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .brand-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .header-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .tool-btn {
+      padding: 0.46rem 0.75rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 600;
+      background-color: var(--bg-surface-2);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .tool-btn:hover {
+      background-color: var(--bg-surface-3);
+      color: var(--text-primary);
+      border-color: #475569;
+    }
+
+    .tool-btn-accent {
+      background-color: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: #c7d2fe;
+    }
+
+    .tool-btn-accent:hover {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .tool-btn-lock {
+      background-color: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+
+    .tool-btn-lock:hover {
+      background-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .autolock-select {
+      padding: 0.44rem 0.55rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+    }
+
+    /* Banner de portapapeles activo */
+    .clipboard-banner {
+      background-color: rgba(16, 185, 129, 0.14);
+      border-bottom: 1px solid rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+      padding: 0.5rem 1.25rem;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+    }
+
+    .btn-clear-clip {
+      padding: 0.2rem 0.6rem;
+      border-radius: var(--radius-sm);
+      background-color: rgba(16, 185, 129, 0.25);
+      border: 1px solid rgba(16, 185, 129, 0.5);
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       4. LAYOUT PRINCIPAL (2 COLUMNAS RESPONSIVE)
+       ========================================================================== */
+    .main-grid {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 1.4rem 1.25rem 3rem;
+      display: grid;
+      grid-template-columns: 375px 1fr;
+      gap: 1.4rem;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+    }
+
+    .panel-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .panel-body {
+      padding: 1.25rem;
+    }
+
+    /* Selector Web vs Programa */
+    .type-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .type-btn {
+      padding: 0.55rem 0.65rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-default);
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+
+    .type-btn.active {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: #c7d2fe;
+    }
+
+    /* Fila de contraseña + botón generador CSPRNG */
+    .pass-row {
+      display: flex;
+      gap: 0.45rem;
+    }
+
+    .pass-row .input-wrap {
+      flex: 1;
+    }
+
+    .pass-row .form-input {
+      font-family: var(--font-mono);
+    }
+
+    .btn-csprng {
+      padding: 0 0.78rem;
+      border-radius: var(--radius-md);
+      background-color: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: #c7d2fe;
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .btn-csprng:hover {
+      background-color: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Medidor de entropía */
+    .entropy-row {
+      margin-top: 0.45rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .entropy-bars {
+      flex: 1;
+      display: flex;
+      gap: 4px;
+    }
+
+    .entropy-bar {
+      height: 4px;
+      flex: 1;
+      border-radius: 2px;
+      background-color: var(--border-default);
+      transition: background-color 0.2s;
+    }
+
+    .entropy-text {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-width: 78px;
+      text-align: right;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 0.6rem;
+      margin-top: 1.25rem;
+    }
+
+    .btn-cancel {
+      padding: 0.75rem 0.95rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface-2);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .btn-cancel:hover {
+      background-color: var(--bg-surface-3);
+      color: var(--text-primary);
+    }
+
+    /* ==========================================================================
+       5. BUSCADOR SINCRONIZADO BLINDADO
+       ========================================================================== */
+    .search-header {
+      padding: 1.15rem 1.25rem;
+      background-color: var(--bg-surface-2);
+      border-bottom: 1px solid var(--border-default);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 0.85rem;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 0.9rem;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-field {
+      width: 100%;
+      padding: 0.72rem 2.6rem 0.72rem 2.5rem;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+    }
+
+    .search-field:focus {
+      outline: none;
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 0.55rem;
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-full);
+      background-color: var(--bg-surface-2);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-clear:hover {
+      background-color: var(--bg-surface-3);
+      color: #ffffff;
+    }
+
+    .search-meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .scope-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .scope-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-right: 0.2rem;
+    }
+
+    .scope-tab {
+      padding: 0.34rem 0.7rem;
+      border-radius: var(--radius-full);
+      font-size: 0.79rem;
+      font-weight: 600;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+    }
+
+    .scope-tab:hover {
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .scope-tab.active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .counter-pill {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-default);
+      padding: 0.3rem 0.75rem;
+      border-radius: var(--radius-full);
+    }
+
+    /* ==========================================================================
+       6. TABLA / TARJETAS DE DIRECTORIO (SIN SECRETOS EN EL DOM)
+       ========================================================================== */
+    .table-container {
+      overflow-x: auto;
+    }
+
+    .vault-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    .vault-table th {
+      padding: 0.75rem 1rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background-color: rgba(15, 23, 42, 0.5);
+      border-bottom: 1px solid var(--border-default);
+      white-space: nowrap;
+    }
+
+    .vault-table td {
+      padding: 0.88rem 1rem;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+      font-size: 0.9rem;
+    }
+
+    .vault-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .vault-table tr:hover td {
+      background-color: rgba(30, 41, 59, 0.45);
+    }
+
+    .vault-table tr.is-editing td {
+      background-color: rgba(99, 102, 241, 0.14);
+    }
+
+    .type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.22rem 0.58rem;
+      border-radius: var(--radius-full);
+      font-size: 0.73rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-web {
+      background-color: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .badge-app {
+      background-color: rgba(192, 132, 252, 0.15);
+      color: #d8b4fe;
+      border: 1px solid rgba(192, 132, 252, 0.3);
+    }
+
+    .entry-title {
+      font-weight: 700;
+      color: var(--text-primary);
+      display: block;
+      word-break: break-word;
+    }
+
+    .entry-notes {
+      font-size: 0.79rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+      display: block;
+      word-break: break-word;
+    }
+
+    .inline-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      max-width: 100%;
+    }
+
+    .email-val {
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    .secret-box {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-default);
+      padding: 0.24rem 0.55rem;
+      border-radius: var(--radius-sm);
+      color: #a7f3d0;
+      word-break: break-all;
+    }
+
+    .secret-box.masked {
+      color: var(--text-muted);
+      letter-spacing: 0.14em;
+      user-select: none;
+    }
+
+    .reveal-timer-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #fcd34d;
+      background-color: var(--warning-soft);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 0.12rem 0.4rem;
+      border-radius: var(--radius-full);
+      white-space: nowrap;
+    }
+
+    .action-icon-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface-2);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 0.85rem;
+    }
+
+    .action-icon-btn:hover {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .action-icon-btn.danger:hover {
+      background-color: var(--danger-soft);
+      border-color: var(--danger);
+      color: #fca5a5;
+    }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.35rem;
+    }
+
+    mark.hl {
+      background-color: #facc15;
+      color: #090d16;
+      padding: 0 2px;
+      border-radius: 3px;
+      font-weight: 700;
+    }
+
+    .empty-box {
+      text-align: center;
+      padding: 3.2rem 1.5rem;
+      color: var(--text-muted);
+    }
+
+    .empty-box .icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .empty-box h3 {
+      color: var(--text-primary);
+      font-size: 1.05rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .empty-box p {
+      font-size: 0.88rem;
+      max-width: 380px;
+      margin: 0 auto;
+    }
+
+    /* Vista móvil en tarjetas */
+    @media (max-width: 740px) {
+      .vault-table, .vault-table thead, .vault-table tbody, .vault-table th, .vault-table td, .vault-table tr {
+        display: block;
+      }
+      .vault-table thead {
+        display: none;
+      }
+      .vault-table tr {
+        padding: 1rem 1.15rem;
+        border-bottom: 1px solid var(--border-default);
+      }
+      .vault-table td {
+        padding: 0.38rem 0;
+        border: none;
+      }
+      .vault-table td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 0.71rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        margin-bottom: 0.2rem;
+      }
+      .vault-table td.td-actions::before {
+        display: none;
+      }
+      .row-actions {
+        justify-content: flex-start;
+        margin-top: 0.5rem;
+        padding-top: 0.65rem;
+        border-top: 1px dashed var(--border-default);
+      }
+    }
+
+    /* ==========================================================================
+       7. MODALES (GENERADOR CSPRNG, CAMBIO CLAVE, CONCILIACIÓN, IMPORTAR, CONFIRMAR)
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(3, 7, 18, 0.78);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 60;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      animation: slideUp 0.18s ease-out;
+    }
+
+    .modal-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 1.25rem;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .modal-footer {
+      padding: 0.9rem 1.25rem;
+      background-color: var(--bg-surface-2);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.55rem;
+    }
+
+    .btn-modal {
+      padding: 0.55rem 0.95rem;
+      border-radius: var(--radius-md);
+      font-size: 0.85rem;
+      font-weight: 600;
+      background-color: var(--bg-surface-3);
+      border: 1px solid var(--border-default);
+      color: var(--text-primary);
+    }
+
+    .btn-modal:hover {
+      background-color: #334155;
+    }
+
+    .btn-modal-primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-modal-primary:hover {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-modal-danger {
+      background-color: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-modal-danger:hover {
+      background-color: var(--danger-hover);
+    }
+
+    /* Controles del generador CSPRNG */
+    .gen-preview-box {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+      padding: 0.7rem 0.85rem;
+      margin-bottom: 1rem;
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      color: #a7f3d0;
+      word-break: break-all;
+    }
+
+    .gen-preview-box span {
+      flex: 1;
+    }
+
+    .gen-range-row {
+      margin-bottom: 1rem;
+    }
+
+    .gen-range-row input[type="range"] {
+      width: 100%;
+      margin-top: 0.35rem;
+      accent-color: var(--accent);
+    }
+
+    .gen-checks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.6rem;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.84rem;
+      color: var(--text-primary);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-default);
+      padding: 0.5rem 0.65rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+    }
+
+    .check-item input {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+    }
+
+    /* ==========================================================================
+       8. NOTIFICACIONES TOAST
+       ========================================================================== */
+    .toast-stack {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-width: calc(100vw - 2.5rem);
+    }
+
+    .toast {
+      background-color: var(--bg-surface-2);
+      color: var(--text-primary);
+      border: 1px solid var(--border-default);
+      border-left: 4px solid var(--accent);
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-lg);
+      font-size: 0.86rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      animation: slideUp 0.18s ease-out;
+    }
+
+    .toast.success { border-left-color: var(--success); }
+    .toast.warning { border-left-color: var(--warning); }
+    .toast.error { border-left-color: var(--danger); }
+  </style>
+</head>
+<body>
+
+  <!-- ÚNICO LUGAR DONDE SE INYECTAN DATOS CIFRADOS EN EXPORTACIONES HTML -->
+  <script id="embedded-vault" type="application/json">null</script>
+
+  <!-- ========================================================================
+       PANTALLA DE ACCESO Y BLOQUEO MAESTRO
+       ======================================================================== -->
+  <section id="lock-screen" class="lock-screen" aria-label="Pantalla de bloqueo">
+    <div class="lock-card">
+      <div class="lock-shield">🛡️</div>
+      <h1 class="lock-title" id="lock-title">Bóveda Offline v2</h1>
+      <p class="lock-subtitle" id="lock-subtitle">Directorio blindado de páginas web y programas</p>
+
+      <div class="status-pills-row">
+        <div class="status-pill" id="pill-crypto">
+          <span>🔐</span>
+          <span id="pill-crypto-text">Inicializando motor criptográfico...</span>
+        </div>
+        <div class="status-pill" id="pill-storage">
+          <span>💾</span>
+          <span id="pill-storage-text">Verificando almacenamiento local...</span>
+        </div>
+      </div>
+
+      <div id="lock-error" class="alert-box alert-danger hidden" role="alert">
+        <span>⚠️</span>
+        <span id="lock-error-text">Clave maestra incorrecta.</span>
+      </div>
+
+      <!-- Formulario de Desbloqueo -->
+      <form id="form-unlock" class="hidden" autocomplete="off">
+        <div class="form-group">
+          <label class="form-label" for="input-unlock-pass">Clave de Acceso Maestra</label>
+          <div class="input-wrap">
+            <input
+              type="password"
+              id="input-unlock-pass"
+              class="form-input"
+              placeholder="Introduce tu clave maestra..."
+              required
+            >
+            <button type="button" class="eye-btn" data-eye="input-unlock-pass" title="Mostrar u ocultar">👁️</button>
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" id="btn-unlock-submit">
+          <span>🔓</span>
+          <span>Descifrar y Entrar</span>
+        </button>
+      </form>
+
+      <!-- Formulario de Creación Inicial -->
+      <form id="form-setup" class="hidden" autocomplete="off">
+        <div class="form-group">
+          <label class="form-label" for="input-setup-pass">Crear Clave Maestra (mín. 4 caracteres)</label>
+          <div class="input-wrap">
+            <input
+              type="password"
+              id="input-setup-pass"
+              class="form-input"
+              placeholder="Elige una clave maestra fuerte..."
+              minlength="4"
+              required
+            >
+            <button type="button" class="eye-btn" data-eye="input-setup-pass" title="Mostrar u ocultar">👁️</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="input-setup-confirm">Confirmar Clave Maestra</label>
+          <div class="input-wrap">
+            <input
+              type="password"
+              id="input-setup-confirm"
+              class="form-input"
+              placeholder="Repite la clave maestra..."
+              minlength="4"
+              required
+            >
+            <button type="button" class="eye-btn" data-eye="input-setup-confirm" title="Mostrar u ocultar">👁️</button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" id="btn-setup-submit">
+          <span>🛡️</span>
+          <span>Crear Bóveda Cifrada</span>
+        </button>
+      </form>
+
+      <div class="lock-footer">
+        <span id="lock-origin-hint">100% Offline • Cero fugas DOM</span>
+        <button type="button" id="btn-import-from-lock" class="link-btn">Importar copia (.json)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       APLICACIÓN PRINCIPAL DESBLOQUEADA
+       ======================================================================== -->
+  <div id="app-main" class="hidden">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-logo">🛡️</div>
+          <div class="brand-info">
+            <h1>Bóveda Offline v2</h1>
+            <div class="brand-meta">
+              <span id="header-crypto-badge">AES-GCM 256-bit</span>
+              <span>•</span>
+              <span id="header-storage-badge">Almacenamiento activo</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-toolbar">
+          <label for="select-autolock" class="hidden">Auto-bloqueo</label>
+          <select id="select-autolock" class="autolock-select" title="Tiempo de auto-bloqueo por inactividad">
+            <option value="60000">⏱️ Bloqueo: 1 min</option>
+            <option value="180000" selected>⏱️ Bloqueo: 3 min</option>
+            <option value="300000">⏱️ Bloqueo: 5 min</option>
+            <option value="600000">⏱️ Bloqueo: 10 min</option>
+            <option value="0">⏱️ Bloqueo: Manual</option>
+          </select>
+
+          <button type="button" id="btn-export-json" class="tool-btn" title="Exportar respaldo cifrado en JSON">
+            <span>📤</span>
+            <span>Exportar (.json)</span>
+          </button>
+
+          <button type="button" id="btn-import-json" class="tool-btn" title="Importar respaldo cifrado en JSON">
+            <span>📥</span>
+            <span>Importar (.json)</span>
+          </button>
+
+          <button type="button" id="btn-download-html" class="tool-btn tool-btn-accent" title="Descarga una copia limpia de este HTML con tus datos cifrados dentro">
+            <span>💾</span>
+            <span>Descargar HTML con Datos</span>
+          </button>
+
+          <button type="button" id="btn-open-change-master" class="tool-btn" title="Re-cifrar toda la bóveda con una nueva clave maestra">
+            <span>🔑</span>
+            <span>Clave Maestra</span>
+          </button>
+
+          <button type="button" id="btn-lock-now" class="tool-btn tool-btn-lock" title="Bloquear inmediatamente y destruir secretos en memoria">
+            <span>🔒</span>
+            <span>Bloquear</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Banner de cuenta atrás para limpieza del portapapeles -->
+      <div id="clipboard-banner" class="clipboard-banner hidden" role="status">
+        <span>📋 Secreto copiado. El portapapeles se limpiará automáticamente en <strong id="clipboard-countdown">30</strong>s</span>
+        <button type="button" id="btn-wipe-clipboard" class="btn-clear-clip">Limpiar ahora</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <!-- Panel Izquierdo: Formulario de Alta / Edición -->
+      <aside class="panel" aria-label="Formulario de registro">
+        <div class="panel-header">
+          <h2 class="panel-title" id="form-heading">
+            <span>➕</span>
+            <span>Nuevo Registro</span>
+          </h2>
+        </div>
+        <div class="panel-body">
+          <form id="form-entry" autocomplete="off">
+            <input type="hidden" id="field-id" value="">
+
+            <div class="form-group">
+              <label class="form-label">Categoría</label>
+              <div class="type-grid">
+                <button type="button" class="type-btn active" id="btn-type-web" data-cat="web">
+                  <span>🌐</span>
+                  <span>Página Web</span>
+                </button>
+                <button type="button" class="type-btn" id="btn-type-app" data-cat="app">
+                  <span>💻</span>
+                  <span>Programa</span>
+                </button>
+              </div>
+              <input type="hidden" id="field-type" value="web">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="field-name">Página web o programa *</label>
+              <input
+                type="text"
+                id="field-name"
+                class="form-input no-icon"
+                placeholder="Ej. GitHub, Banco, Adobe Premiere..."
+                required
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="field-email">Correo electrónico utilizado *</label>
+              <input
+                type="text"
+                id="field-email"
+                class="form-input no-icon"
+                placeholder="Ej. cuenta@dominio.com"
+                required
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="field-pass">Clave de registro *</label>
+              <div class="pass-row">
+                <div class="input-wrap">
+                  <input
+                    type="password"
+                    id="field-pass"
+                    class="form-input"
+                    placeholder="Contraseña o licencia..."
+                    required
+                  >
+                  <button type="button" class="eye-btn" data-eye="field-pass" title="Mostrar u ocultar">👁️</button>
+                </div>
+                <button type="button" id="btn-open-csprng" class="btn-csprng" title="Abrir generador criptográfico CSPRNG">
+                  <span>🎲</span>
+                  <span>Generar</span>
+                </button>
+              </div>
+              <div class="entropy-row" aria-hidden="true">
+                <div class="entropy-bars">
+                  <div class="entropy-bar" id="ebar-1"></div>
+                  <div class="entropy-bar" id="ebar-2"></div>
+                  <div class="entropy-bar" id="ebar-3"></div>
+                  <div class="entropy-bar" id="ebar-4"></div>
+                </div>
+                <span class="entropy-text" id="entropy-label">Sin clave</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="field-notes">Notas o URL (opcional)</label>
+              <textarea
+                id="field-notes"
+                class="form-input"
+                placeholder="Enlace de inicio de sesión, PIN, códigos 2FA..."
+              ></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary" id="btn-save-entry">
+                <span>💾</span>
+                <span>Guardar Registro</span>
+              </button>
+              <button type="button" class="btn-cancel hidden" id="btn-cancel-edit">
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </div>
+      </aside>
+
+      <!-- Panel Derecho: Buscador Sincronizado y Directorio -->
+      <section class="panel" aria-label="Directorio cifrado">
+        <div class="search-header">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input
+              type="text"
+              id="input-search"
+              class="search-field"
+              placeholder="Buscar en tiempo real en páginas, programas, correos o claves..."
+              aria-label="Buscador sincronizado"
+            >
+            <button type="button" id="btn-clear-search" class="search-clear hidden" title="Limpiar filtro">✕</button>
+          </div>
+
+          <div class="search-meta-bar">
+            <div class="scope-tabs" role="tablist" aria-label="Sincronizar búsqueda con casilla">
+              <span class="scope-label">Buscar en:</span>
+              <button type="button" class="scope-tab active" data-scope="all">Todos los campos</button>
+              <button type="button" class="scope-tab" data-scope="name">Página / Programa</button>
+              <button type="button" class="scope-tab" data-scope="email">Correo electrónico</button>
+              <button type="button" class="scope-tab" data-scope="password">Clave</button>
+            </div>
+
+            <div class="counter-pill" id="counter-pill">0 de 0 registros</div>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="vault-table" id="vault-table">
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th>Página web o programa</th>
+                <th>Correo electrónico</th>
+                <th>Clave</th>
+                <th style="text-align: right;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="vault-tbody"></tbody>
+          </table>
+
+          <div id="empty-state" class="empty-box">
+            <div class="icon" id="empty-icon">🗄️</div>
+            <h3 id="empty-title">Directorio vacío</h3>
+            <p id="empty-desc">Registra tu primera página web o programa utilizando el formulario de la izquierda.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <input type="file" id="file-import-input" accept=".json,application/json" class="hidden">
+
+  <!-- ========================================================================
+       MODAL 1: GENERADOR CRIPTOGRÁFICO DE CONTRASEÑAS (CSPRNG)
+       ======================================================================== -->
+  <div id="modal-csprng" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="title-csprng">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="title-csprng">🎲 Generador Criptográfico (CSPRNG)</h3>
+        <button type="button" class="action-icon-btn" data-close="modal-csprng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="gen-preview-box">
+          <span id="csprng-output"></span>
+          <button type="button" id="btn-csprng-regen" class="action-icon-btn" title="Generar otra">🔄</button>
+        </div>
+
+        <div class="gen-range-row">
+          <label class="form-label" for="csprng-length">
+            <span>Longitud de la clave</span>
+            <strong id="csprng-length-val">18 caracteres</strong>
+          </label>
+          <input type="range" id="csprng-length" min="12" max="32" value="18">
+        </div>
+
+        <div class="gen-checks">
+          <label class="check-item"><input type="checkbox" id="chk-upper" checked> Mayúsculas (A-Z)</label>
+          <label class="check-item"><input type="checkbox" id="chk-lower" checked> Minúsculas (a-z)</label>
+          <label class="check-item"><input type="checkbox" id="chk-nums" checked> Números (0-9)</label>
+          <label class="check-item"><input type="checkbox" id="chk-syms" checked> Símbolos (!@#$%)</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-modal" data-close="modal-csprng">Cancelar</button>
+        <button type="button" class="btn-modal btn-modal-primary" id="btn-csprng-use">Usar esta clave</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL 2: CAMBIAR CLAVE MAESTRA (RE-CIFRADO ATÓMICO)
+       ======================================================================== -->
+  <div id="modal-change-master" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="title-cm">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="title-cm">🔑 Cambiar Clave Maestra</h3>
+        <button type="button" class="action-icon-btn" data-close="modal-change-master">✕</button>
+      </div>
+      <form id="form-change-master" autocomplete="off">
+        <div class="modal-body">
+          <p style="margin-bottom: 1rem; font-size: 0.84rem;">
+            Se generará un nuevo Salt e IV y se re-cifrará toda la bóveda de forma atómica.
+          </p>
+          <div class="form-group">
+            <label class="form-label" for="cm-old">Clave maestra actual</label>
+            <input type="password" id="cm-old" class="form-input no-icon" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="cm-new">Nueva clave maestra (mín. 4 caracteres)</label>
+            <input type="password" id="cm-new" class="form-input no-icon" minlength="4" required>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="cm-rep">Confirmar nueva clave maestra</label>
+            <input type="password" id="cm-rep" class="form-input no-icon" minlength="4" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-modal" data-close="modal-change-master">Cancelar</button>
+          <button type="submit" class="btn-modal btn-modal-primary" id="btn-cm-submit">Re-cifrar Bóveda</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL 3: CONCILIACIÓN DE VERSIONES (HTML EMBEBIDO VS LOCALSTORAGE)
+       ======================================================================== -->
+  <div id="modal-reconcile" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="title-reconcile">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="title-reconcile">⚖️ Se detectaron dos versiones de la bóveda</h3>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom: 0.85rem;">
+          Existen datos cifrados tanto en este archivo HTML como en el almacenamiento de este navegador con fechas distintas:
+        </p>
+        <div class="alert-box alert-warning" style="flex-direction: column; gap: 0.35rem;">
+          <div id="rec-info-embedded"></div>
+          <div id="rec-info-local"></div>
+        </div>
+        <p style="font-size: 0.84rem;">¿Qué deseas hacer con los registros de ambas fuentes?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-modal" id="btn-rec-use-local">Usar Navegador</button>
+        <button type="button" class="btn-modal" id="btn-rec-use-embedded">Usar Archivo HTML</button>
+        <button type="button" class="btn-modal btn-modal-primary" id="btn-rec-merge">Fusionar Ambas (Recomendado)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL 4: OPCIONES DE IMPORTACIÓN JSON NO DESTRUCTIVA
+       ======================================================================== -->
+  <div id="modal-import-mode" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="title-imp">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="title-imp">📥 Importar Copia de Seguridad</h3>
+        <button type="button" class="action-icon-btn" data-close="modal-import-mode">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="imp-summary-text" style="margin-bottom: 0.8rem;"></p>
+        <p style="font-size: 0.84rem;">
+          Elige cómo deseas integrar los registros importados en tu bóveda actual:
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-modal" data-close="modal-import-mode">Cancelar</button>
+        <button type="button" class="btn-modal btn-modal-danger" id="btn-imp-replace">Reemplazar Todo</button>
+        <button type="button" class="btn-modal btn-modal-primary" id="btn-imp-merge">Fusionar sin Duplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       MODAL 5: CONFIRMACIÓN GENÉRICA (SIN window.confirm)
+       ======================================================================== -->
+  <div id="modal-confirm" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="title-confirm">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="title-confirm">Confirmar acción</h3>
+        <button type="button" class="action-icon-btn" id="btn-conf-x">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-body-text"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-modal" id="btn-conf-no">Cancelar</button>
+        <button type="button" class="btn-modal btn-modal-danger" id="btn-conf-yes">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ========================================================================
+         0. CAPTURA INMEDIATA DE PLANTILLA HTML LIMPIA ANTES DE CUALQUIER CAMBIO
+            Garantiza que "Descargar HTML con Datos" jamás serialice el DOM
+            desbloqueado ni filtre secretos en texto plano.
+         ======================================================================== */
+      const PRISTINE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+      const STORAGE_KEY = 'boveda_offline_v2_vault';
+      const VERIFIER_MAGIC = 'BOVEDA_V2_INTEGRITY_OK';
+      const REVEAL_SECONDS = 15;
+      const CLIPBOARD_SECONDS = 30;
+
+      /* ========================================================================
+         1. CLAUSURA PRIVADA DE SECRETOS EN MEMORIA (NUNCA EXPUESTA EN window)
+         ======================================================================== */
+      const PrivateVault = (function () {
+        let masterPassword = null;
+        let entries = [];
+        let revealedTimers = new Map(); // id -> { timerId, remaining, intervalId }
+        let editingId = null;
+
+        return {
+          isUnlocked() {
+            return typeof masterPassword === 'string' && masterPassword.length > 0;
+          },
+          unlock(pwd, initialEntries) {
+            masterPassword = pwd;
+            entries = Array.isArray(initialEntries) ? initialEntries.map((e) => ({ ...e })) : [];
+            this.clearAllReveals();
+            editingId = null;
+          },
+          lock() {
+            masterPassword = null;
+            entries = [];
+            this.clearAllReveals();
+            editingId = null;
+          },
+          getMasterPassword() {
+            return masterPassword;
+          },
+          setMasterPassword(newPwd) {
+            masterPassword = newPwd;
+          },
+          getEntriesSnapshotForEncrypt() {
+            return entries.map((e) => ({ ...e }));
+          },
+          getEntryById(id) {
+            const found = entries.find((e) => e.id === id);
+            return found ? { ...found } : null;
+          },
+          getSecretForId(id) {
+            const found = entries.find((e) => e.id === id);
+            return found ? found.password : null;
+          },
+          upsertEntry(record) {
+            const idx = entries.findIndex((e) => e.id === record.id);
+            if (idx !== -1) {
+              entries[idx] = { ...entries[idx], ...record };
+            } else {
+              entries.unshift({ ...record });
+            }
+          },
+          deleteEntry(id) {
+            entries = entries.filter((e) => e.id !== id);
+            this.hideSecret(id);
+            if (editingId === id) editingId = null;
+          },
+          replaceAll(newEntries) {
+            entries = newEntries.map((e) => ({ ...e }));
+            this.clearAllReveals();
+            editingId = null;
+          },
+          mergeEntries(incomingEntries) {
+            const map = new Map();
+            entries.forEach((item) => map.set(item.id, { ...item }));
+            let added = 0;
+            let updated = 0;
+
+            incomingEntries.forEach((inc) => {
+              if (!inc || !inc.id) return;
+              const existing = map.get(inc.id);
+              if (!existing) {
+                map.set(inc.id, { ...inc });
+                added++;
+              } else {
+                const tInc = Date.parse(inc.updatedAt || inc.createdAt || 0) || 0;
+                const tEx = Date.parse(existing.updatedAt || existing.createdAt || 0) || 0;
+                if (tInc > tEx) {
+                  map.set(inc.id, { ...inc });
+                  updated++;
+                }
+              }
+            });
+
+            entries = Array.from(map.values());
+            return { added, updated };
+          },
+          getStatsAndFiltered(query, scope) {
+            const total = entries.length;
+            const q = (query || '').trim().toLowerCase();
+
+            const filtered = entries.filter((item) => {
+              if (!q) return true;
+              const name = (item.name || '').toLowerCase();
+              const email = (item.email || '').toLowerCase();
+              const pass = (item.password || '').toLowerCase();
+              const notes = (item.notes || '').toLowerCase();
+
+              if (scope === 'name') return name.includes(q);
+              if (scope === 'email') return email.includes(q);
+              if (scope === 'password') return pass.includes(q);
+              return name.includes(q) || email.includes(q) || pass.includes(q) || notes.includes(q);
+            });
+
+            // Devuelve metadatos públicos sin incluir contraseñas salvo las reveladas temporalmente
+            const safeList = filtered.map((item) => {
+              const rev = revealedTimers.get(item.id);
+              return {
+                id: item.id,
+                type: item.type || 'web',
+                name: item.name || '',
+                email: item.email || '',
+                notes: item.notes || '',
+                isRevealed: Boolean(rev),
+                revealRemaining: rev ? rev.remaining : 0,
+                revealedSecret: rev ? item.password : null
+              };
+            });
+
+            return { total, filteredCount: safeList.length, list: safeList };
+          },
+          revealSecret(id, onTick, onExpire) {
+            this.hideSecret(id);
+            let remaining = REVEAL_SECONDS;
+            const intervalId = setInterval(() => {
+              remaining--;
+              const state = revealedTimers.get(id);
+              if (state) state.remaining = remaining;
+              if (remaining <= 0) {
+                this.hideSecret(id);
+                if (onExpire) onExpire();
+              } else if (onTick) {
+                onTick(remaining);
+              }
+            }, 1000);
+
+            revealedTimers.set(id, { remaining, intervalId });
+          },
+          hideSecret(id) {
+            const state = revealedTimers.get(id);
+            if (state) {
+              clearInterval(state.intervalId);
+              revealedTimers.delete(id);
+            }
+          },
+          clearAllReveals() {
+            revealedTimers.forEach((st) => clearInterval(st.intervalId));
+            revealedTimers.clear();
+          },
+          setEditingId(id) {
+            editingId = id;
+          },
+          getEditingId() {
+            return editingId;
+          }
+        };
+      })();
+
+      /* ========================================================================
+         2. MOTOR CRIPTOGRÁFICO DUAL (WEB CRYPTO + PBKDF2-HMAC-SHA256 / CTR-MAC)
+         ======================================================================== */
+      const CryptoCore = {
+        hasWebCrypto() {
+          return (
+            typeof window !== 'undefined' &&
+            window.crypto &&
+            window.crypto.subtle &&
+            typeof window.crypto.subtle.deriveKey === 'function'
+          );
+        },
+
+        hasCSPRNG() {
+          return (
+            typeof window !== 'undefined' &&
+            window.crypto &&
+            typeof window.crypto.getRandomValues === 'function'
+          );
+        },
+
+        randomBytes(len) {
+          const out = new Uint8Array(len);
+          if (this.hasCSPRNG()) {
+            window.crypto.getRandomValues(out);
+          } else {
+            for (let i = 0; i < len; i++) {
+              out[i] = (Math.floor(Math.random() * 256) ^ (Date.now() >> (i % 16))) & 0xff;
+            }
+          }
+          return out;
+        },
+
+        toBase64(bytes) {
+          let bin = '';
+          for (let i = 0; i < bytes.length; i++) {
+            bin += String.fromCharCode(bytes[i]);
+          }
+          return btoa(bin);
+        },
+
+        fromBase64(b64) {
+          const bin = atob(b64);
+          const out = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) {
+            out[i] = bin.charCodeAt(i);
+          }
+          return out;
+        },
+
+        /**
+         * Comparación en tiempo constante para evitar ataques de temporización
+         */
+        constantTimeEqual(a, b) {
+          if (a.length !== b.length) return false;
+          let diff = 0;
+          for (let i = 0; i < a.length; i++) {
+            diff |= a[i] ^ b[i];
+          }
+          return diff === 0;
+        },
+
+        /**
+         * SHA-256 puro en JS (FIPS 180-4) para respaldo sin dependencias
+         */
+        sha256(msgBytes) {
+          const K = [
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+          ];
+          const H = [
+            0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+          ];
+          const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+
+          const len = msgBytes.length;
+          const padLen = (((len + 8) >> 6) + 1) * 64;
+          const padded = new Uint8Array(padLen);
+          padded.set(msgBytes);
+          padded[len] = 0x80;
+
+          const view = new DataView(padded.buffer);
+          view.setUint32(padLen - 8, Math.floor((len * 8) / 0x100000000), false);
+          view.setUint32(padLen - 4, (len * 8) >>> 0, false);
+
+          const W = new Uint32Array(64);
+          for (let off = 0; off < padLen; off += 64) {
+            for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4, false);
+            for (let i = 16; i < 64; i++) {
+              const s0 = rotr(7, W[i - 15]) ^ rotr(18, W[i - 15]) ^ (W[i - 15] >>> 3);
+              const s1 = rotr(17, W[i - 2]) ^ rotr(19, W[i - 2]) ^ (W[i - 2] >>> 10);
+              W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+            }
+            let [a, b, c, d, e, f, g, h] = H;
+            for (let i = 0; i < 64; i++) {
+              const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+              const ch = (e & f) ^ (~e & g);
+              const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+              const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+              const maj = (a & b) ^ (a & c) ^ (b & c);
+              const t2 = (S0 + maj) >>> 0;
+              h = g; g = f; f = e; e = (d + t1) >>> 0;
+              d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+            }
+            H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
+            H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+            H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
+            H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+          }
+
+          const out = new Uint8Array(32);
+          const outView = new DataView(out.buffer);
+          for (let i = 0; i < 8; i++) outView.setUint32(i * 4, H[i], false);
+          return out;
+        },
+
+        /**
+         * HMAC-SHA256 estándar (RFC 2104)
+         */
+        hmacSha256(keyBytes, dataBytes) {
+          const blockSize = 64;
+          let key = keyBytes.length > blockSize ? this.sha256(keyBytes) : keyBytes;
+          const oKeyPad = new Uint8Array(blockSize);
+          const iKeyPad = new Uint8Array(blockSize);
+
+          for (let i = 0; i < blockSize; i++) {
+            const k = i < key.length ? key[i] : 0;
+            oKeyPad[i] = k ^ 0x5c;
+            iKeyPad[i] = k ^ 0x36;
+          }
+
+          const inner = new Uint8Array(blockSize + dataBytes.length);
+          inner.set(iKeyPad);
+          inner.set(dataBytes, blockSize);
+          const innerHash = this.sha256(inner);
+
+          const outer = new Uint8Array(blockSize + 32);
+          outer.set(oKeyPad);
+          outer.set(innerHash, blockSize);
+          return this.sha256(outer);
+        },
+
+        /**
+         * PBKDF2-HMAC-SHA256 estándar (RFC 2898) en JS puro (64 bytes = 32B encKey + 32B macKey)
+         */
+        pbkdf2Sha256(passwordBytes, saltBytes, iterations = 50000, dkLen = 64) {
+          const hLen = 32;
+          const blocks = Math.ceil(dkLen / hLen);
+          const dk = new Uint8Array(blocks * hLen);
+
+          for (let b = 1; b <= blocks; b++) {
+            const saltBlock = new Uint8Array(saltBytes.length + 4);
+            saltBlock.set(saltBytes);
+            saltBlock[saltBytes.length] = (b >>> 24) & 0xff;
+            saltBlock[saltBytes.length + 1] = (b >>> 16) & 0xff;
+            saltBlock[saltBytes.length + 2] = (b >>> 8) & 0xff;
+            saltBlock[saltBytes.length + 3] = b & 0xff;
+
+            let u = this.hmacSha256(passwordBytes, saltBlock);
+            const t = new Uint8Array(u);
+
+            for (let i = 1; i < iterations; i++) {
+              u = this.hmacSha256(passwordBytes, u);
+              for (let j = 0; j < hLen; j++) {
+                t[j] ^= u[j];
+              }
+            }
+            dk.set(t, (b - 1) * hLen);
+          }
+
+          return dk.slice(0, dkLen);
+        },
+
+        /**
+         * Cifrado de respaldo Encrypt-then-MAC (PBKDF2-HMAC-SHA256 + CTR + HMAC-SHA256)
+         */
+        encryptFallback(plaintext, password) {
+          const encoder = new TextEncoder();
+          const plainBytes = encoder.encode(plaintext);
+          const salt = this.randomBytes(16);
+          const iv = this.randomBytes(16);
+          const iterations = 50000;
+
+          const derived = this.pbkdf2Sha256(encoder.encode(password), salt, iterations, 64);
+          const encKey = derived.slice(0, 32);
+          const macKey = derived.slice(32, 64);
+
+          const cipherBytes = new Uint8Array(plainBytes.length);
+          const numBlocks = Math.ceil(plainBytes.length / 32);
+
+          for (let b = 0; b < numBlocks; b++) {
+            const ctrInput = new Uint8Array(iv.length + 4);
+            ctrInput.set(iv);
+            ctrInput[iv.length] = (b >>> 24) & 0xff;
+            ctrInput[iv.length + 1] = (b >>> 16) & 0xff;
+            ctrInput[iv.length + 2] = (b >>> 8) & 0xff;
+            ctrInput[iv.length + 3] = b & 0xff;
+
+            const keystream = this.hmacSha256(encKey, ctrInput);
+            const start = b * 32;
+            const end = Math.min(start + 32, plainBytes.length);
+            for (let j = start; j < end; j++) {
+              cipherBytes[j] = plainBytes[j] ^ keystream[j - start];
+            }
+          }
+
+          // Encrypt-then-MAC sobre (salt || iv || ciphertext)
+          const macData = new Uint8Array(salt.length + iv.length + cipherBytes.length);
+          macData.set(salt);
+          macData.set(iv, salt.length);
+          macData.set(cipherBytes, salt.length + iv.length);
+          const mac = this.hmacSha256(macKey, macData);
+
+          return {
+            engine: 'pbkdf2-ctr-hmac',
+            iterations,
+            salt: this.toBase64(salt),
+            iv: this.toBase64(iv),
+            mac: this.toBase64(mac),
+            ciphertext: this.toBase64(cipherBytes)
+          };
+        },
+
+        decryptFallback(envelope, password) {
+          const encoder = new TextEncoder();
+          const salt = this.fromBase64(envelope.salt);
+          const iv = this.fromBase64(envelope.iv);
+          const expectedMac = this.fromBase64(envelope.mac);
+          const cipherBytes = this.fromBase64(envelope.ciphertext);
+          const iterations = envelope.iterations || 50000;
+
+          const derived = this.pbkdf2Sha256(encoder.encode(password), salt, iterations, 64);
+          const encKey = derived.slice(0, 32);
+          const macKey = derived.slice(32, 64);
+
+          const macData = new Uint8Array(salt.length + iv.length + cipherBytes.length);
+          macData.set(salt);
+          macData.set(iv, salt.length);
+          macData.set(cipherBytes, salt.length + iv.length);
+          const computedMac = this.hmacSha256(macKey, macData);
+
+          if (!this.constantTimeEqual(expectedMac, computedMac)) {
+            throw new Error('Autenticación MAC fallida o clave incorrecta.');
+          }
+
+          const plainBytes = new Uint8Array(cipherBytes.length);
+          const numBlocks = Math.ceil(cipherBytes.length / 32);
+
+          for (let b = 0; b < numBlocks; b++) {
+            const ctrInput = new Uint8Array(iv.length + 4);
+            ctrInput.set(iv);
+            ctrInput[iv.length] = (b >>> 24) & 0xff;
+            ctrInput[iv.length + 1] = (b >>> 16) & 0xff;
+            ctrInput[iv.length + 2] = (b >>> 8) & 0xff;
+            ctrInput[iv.length + 3] = b & 0xff;
+
+            const keystream = this.hmacSha256(encKey, ctrInput);
+            const start = b * 32;
+            const end = Math.min(start + 32, cipherBytes.length);
+            for (let j = start; j < end; j++) {
+              plainBytes[j] = cipherBytes[j] ^ keystream[j - start];
+            }
+          }
+
+          return new TextDecoder().decode(plainBytes);
+        },
+
+        /**
+         * Cifrado principal: genera Salt nuevo (16B) e IV nuevo (12B) en cada guardado
+         */
+        async encryptVault(entriesArray, password) {
+          const nowIso = new Date().toISOString();
+          const payloadJson = JSON.stringify({
+            magic: VERIFIER_MAGIC,
+            updatedAt: nowIso,
+            entries: entriesArray
+          });
+
+          if (this.hasWebCrypto()) {
+            try {
+              const encoder = new TextEncoder();
+              const salt = this.randomBytes(16);
+              const iv = this.randomBytes(12);
+              const iterations = 210000;
+
+              const baseKey = await window.crypto.subtle.importKey(
+                'raw',
+                encoder.encode(password),
+                { name: 'PBKDF2' },
+                false,
+                ['deriveKey']
+              );
+
+              const aesKey = await window.crypto.subtle.deriveKey(
+                {
+                  name: 'PBKDF2',
+                  salt,
+                  iterations,
+                  hash: 'SHA-256'
+                },
+                baseKey,
+                { name: 'AES-GCM', length: 256 },
+                false,
+                ['encrypt']
+              );
+
+              const cipherBuf = await window.crypto.subtle.encrypt(
+                { name: 'AES-GCM', iv },
+                aesKey,
+                encoder.encode(payloadJson)
+              );
+
+              return {
+                version: 2,
+                updatedAt: nowIso,
+                engine: 'webcrypto-aes-gcm',
+                iterations,
+                salt: this.toBase64(salt),
+                iv: this.toBase64(iv),
+                ciphertext: this.toBase64(new Uint8Array(cipherBuf))
+              };
+            } catch (err) {
+              const fb = this.encryptFallback(payloadJson, password);
+              return { version: 2, updatedAt: nowIso, ...fb };
+            }
+          } else {
+            const fb = this.encryptFallback(payloadJson, password);
+            return { version: 2, updatedAt: nowIso, ...fb };
+          }
+        },
+
+        async decryptVault(envelope, password) {
+          if (!envelope || typeof envelope !== 'object' || !envelope.ciphertext || !envelope.engine) {
+            throw new Error('Estructura de bóveda inválida.');
+          }
+
+          let rawJson = '';
+          if (envelope.engine === 'webcrypto-aes-gcm') {
+            if (!this.hasWebCrypto()) {
+              throw new Error('Este navegador bloquea Web Crypto API en archivos locales.');
+            }
+            const encoder = new TextEncoder();
+            const salt = this.fromBase64(envelope.salt);
+            const iv = this.fromBase64(envelope.iv);
+            const cipherBytes = this.fromBase64(envelope.ciphertext);
+            const iterations = envelope.iterations || 210000;
+
+            const baseKey = await window.crypto.subtle.importKey(
+              'raw',
+              encoder.encode(password),
+              { name: 'PBKDF2' },
+              false,
+              ['deriveKey']
+            );
+
+            const aesKey = await window.crypto.subtle.deriveKey(
+              {
+                name: 'PBKDF2',
+                salt,
+                iterations,
+                hash: 'SHA-256'
+              },
+              baseKey,
+              { name: 'AES-GCM', length: 256 },
+              false,
+              ['decrypt']
+            );
+
+            const plainBuf = await window.crypto.subtle.decrypt(
+              { name: 'AES-GCM', iv },
+              aesKey,
+              cipherBytes
+            );
+
+            rawJson = new TextDecoder().decode(plainBuf);
+          } else if (envelope.engine === 'pbkdf2-ctr-hmac') {
+            rawJson = this.decryptFallback(envelope, password);
+          } else {
+            throw new Error('Algoritmo de cifrado no soportado.');
+          }
+
+          const parsed = JSON.parse(rawJson);
+          if (!parsed || parsed.magic !== VERIFIER_MAGIC || !Array.isArray(parsed.entries)) {
+            throw new Error('Verificación de integridad fallida.');
+          }
+
+          return {
+            entries: parsed.entries,
+            updatedAt: parsed.updatedAt || envelope.updatedAt || null
+          };
+        }
+      };
+
+      /* ========================================================================
+         3. GENERADOR CSPRNG SIN SESGO DE MÓDULO (REJECTION SAMPLING)
+         ======================================================================== */
+      function generateCSPRNGPassword(length = 18, opts = { upper: true, lower: true, nums: true, syms: true }) {
+        const sets = [];
+        if (opts.lower) sets.push('abcdefghijkmnopqrstuvwxyz');
+        if (opts.upper) sets.push('ABCDEFGHJKLMNPQRSTUVWXYZ');
+        if (opts.nums) sets.push('23456789');
+        if (opts.syms) sets.push('!@#$%&*_-+=?~');
+
+        if (sets.length === 0) {
+          sets.push('abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789');
+        }
+
+        const fullAlphabet = sets.join('');
+
+        // Selección uniforme sin sesgo de módulo mediante rechazo
+        const randomIndex = (maxExclusive) => {
+          const limit = Math.floor(256 / maxExclusive) * maxExclusive;
+          let byte;
+          do {
+            byte = CryptoCore.randomBytes(1)[0];
+          } while (byte >= limit);
+          return byte % maxExclusive;
+        };
+
+        const chars = [];
+        // Garantizar al menos un carácter de cada conjunto activado
+        for (const set of sets) {
+          chars.push(set[randomIndex(set.length)]);
+        }
+        while (chars.length < length) {
+          chars.push(fullAlphabet[randomIndex(fullAlphabet.length)]);
+        }
+
+        // Barajado criptográfico Fisher-Yates sin sesgo
+        for (let i = chars.length - 1; i > 0; i--) {
+          const j = randomIndex(i + 1);
+          [chars[i], chars[j]] = [chars[j], chars[i]];
+        }
+
+        return chars.join('');
+      }
+
+      /* ========================================================================
+         4. PERSISTENCIA RESILIENTE OFFLINE (LOCALSTORAGE + EMBEDDED SCRIPT)
+         ======================================================================== */
+      const StorageManager = {
+        isLocalStorageAvailable() {
+          try {
+            const testKey = '__boveda_test__';
+            localStorage.setItem(testKey, '1');
+            localStorage.removeItem(testKey);
+            return true;
+          } catch (e) {
+            return false;
+          }
+        },
+
+        readEmbedded() {
+          try {
+            const node = document.getElementById('embedded-vault');
+            if (!node) return null;
+            const raw = node.textContent.trim();
+            if (!raw || raw === 'null') return null;
+            const parsed = JSON.parse(raw);
+            return parsed && parsed.ciphertext ? parsed : null;
+          } catch (e) {
+            return null;
+          }
+        },
+
+        readLocal() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            return parsed && parsed.ciphertext ? parsed : null;
+          } catch (e) {
+            return null;
+          }
+        },
+
+        writeLocal(envelope) {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(envelope));
+            return true;
+          } catch (e) {
+            return false;
+          }
+        },
+
+        async saveCurrentVault() {
+          if (!PrivateVault.isUnlocked()) return null;
+          const entries = PrivateVault.getEntriesSnapshotForEncrypt();
+          const pwd = PrivateVault.getMasterPassword();
+          const envelope = await CryptoCore.encryptVault(entries, pwd);
+
+          const savedLocal = this.writeLocal(envelope);
+          const embeddedNode = document.getElementById('embedded-vault');
+          if (embeddedNode) {
+            embeddedNode.textContent = JSON.stringify(envelope);
+          }
+
+          if (!savedLocal) {
+            showToast('Almacenamiento local restringido: usa "Descargar HTML con Datos" para conservar cambios.', 'warning');
+          }
+          return envelope;
+        }
+      };
+
+      /* ========================================================================
+         5. ESTADO DE UI, TEMPORIZADORES DE AUTO-BLOQUEO Y PORTAPAPELES
+         ======================================================================== */
+      let searchQuery = '';
+      let searchScope = 'all';
+      let autoLockMs = 180000;
+      let inactivityTimer = null;
+      let clipboardInterval = null;
+      let clipboardRemaining = 0;
+      let pendingImportEnvelope = null;
+
+      function resetInactivityTimer() {
+        if (inactivityTimer) clearTimeout(inactivityTimer);
+        if (!PrivateVault.isUnlocked() || autoLockMs <= 0) return;
+        inactivityTimer = setTimeout(() => {
+          executeLock('Sesión bloqueada automáticamente por inactividad');
+        }, autoLockMs);
+      }
+
+      function copySecretWithAutoWipe(secretText, label) {
+        copyTextRaw(secretText, () => {
+          showToast(`${label} copiada al portapapeles (se borrará en ${CLIPBOARD_SECONDS}s)`, 'success');
+          startClipboardCountdown();
+        });
+      }
+
+      function copyPlainWithToast(text, label) {
+        copyTextRaw(text, () => {
+          showToast(`${label} copiado al portapapeles`, 'success');
+        });
+      }
+
+      function copyTextRaw(text, onSuccess) {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(onSuccess, () => fallbackExecCopy(text, onSuccess));
+        } else {
+          fallbackExecCopy(text, onSuccess);
+        }
+      }
+
+      function fallbackExecCopy(text, onSuccess) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          if (onSuccess) onSuccess();
+        } catch (e) {
+          showToast('No se pudo copiar al portapapeles en este navegador', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function startClipboardCountdown() {
+        if (clipboardInterval) clearInterval(clipboardInterval);
+        clipboardRemaining = CLIPBOARD_SECONDS;
+        const banner = document.getElementById('clipboard-banner');
+        const counterEl = document.getElementById('clipboard-countdown');
+        counterEl.textContent = String(clipboardRemaining);
+        banner.classList.remove('hidden');
+
+        clipboardInterval = setInterval(() => {
+          clipboardRemaining--;
+          counterEl.textContent = String(clipboardRemaining);
+          if (clipboardRemaining <= 0) {
+            wipeClipboardNow(true);
+          }
+        }, 1000);
+      }
+
+      function wipeClipboardNow(isAuto = false) {
+        if (clipboardInterval) {
+          clearInterval(clipboardInterval);
+          clipboardInterval = null;
+        }
+        document.getElementById('clipboard-banner').classList.add('hidden');
+        copyTextRaw(' ', () => {
+          showToast(isAuto ? 'Portapapeles limpiado automáticamente' : 'Portapapeles limpiado', 'success');
+        });
+      }
+
+      /* ========================================================================
+         6. UTILIDADES DOM SEGURAS (ANTI-XSS Y ANTI-REGEX CRASH)
+         ======================================================================== */
+      function escapeRegExp(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      /**
+       * Construye fragmentos DOM seguros usando document.createTextNode y <mark>
+       * Imposible ejecutar XSS incluso si una entrada contiene HTML malicioso.
+       */
+      function buildHighlightedFragment(text, query) {
+        const frag = document.createDocumentFragment();
+        const str = String(text || '');
+        const q = (query || '').trim();
+
+        if (!q) {
+          frag.appendChild(document.createTextNode(str));
+          return frag;
+        }
+
+        const safePattern = new RegExp(`(${escapeRegExp(q)})`, 'gi');
+        const parts = str.split(safePattern);
+
+        for (let i = 0; i < parts.length; i++) {
+          const part = parts[i];
+          if (!part) continue;
+          if (part.toLowerCase() === q.toLowerCase()) {
+            const mark = document.createElement('mark');
+            mark.className = 'hl';
+            mark.textContent = part;
+            frag.appendChild(mark);
+          } else {
+            frag.appendChild(document.createTextNode(part));
+          }
+        }
+        return frag;
+      }
+
+      function showToast(msg, type = 'success') {
+        const stack = document.getElementById('toast-stack');
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        const icons = { success: '✅', warning: '⚠️', error: '❌' };
+
+        const iconSpan = document.createElement('span');
+        iconSpan.textContent = icons[type] || 'ℹ️';
+        const textSpan = document.createElement('span');
+        textSpan.textContent = msg;
+
+        el.appendChild(iconSpan);
+        el.appendChild(textSpan);
+        stack.appendChild(el);
+
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          el.style.transition = 'all 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 3000);
+      }
+
+      function askConfirm(title, message, confirmLabel = 'Confirmar') {
+        return new Promise((resolve) => {
+          const modal = document.getElementById('modal-confirm');
+          document.getElementById('title-confirm').textContent = title;
+          document.getElementById('confirm-body-text').textContent = message;
+          const yesBtn = document.getElementById('btn-conf-yes');
+          const noBtn = document.getElementById('btn-conf-no');
+          const xBtn = document.getElementById('btn-conf-x');
+          yesBtn.textContent = confirmLabel;
+          modal.classList.remove('hidden');
+
+          const finish = (val) => {
+            modal.classList.add('hidden');
+            yesBtn.removeEventListener('click', onYes);
+            noBtn.removeEventListener('click', onNo);
+            xBtn.removeEventListener('click', onNo);
+            resolve(val);
+          };
+
+          const onYes = () => finish(true);
+          const onNo = () => finish(false);
+
+          yesBtn.addEventListener('click', onYes);
+          noBtn.addEventListener('click', onNo);
+          xBtn.addEventListener('click', onNo);
+        });
+      }
+
+      /* ========================================================================
+         7. RENDERIZADO DE DIRECTORIO (SIN CONTRASEÑAS OCULTAS EN EL DOM)
+         ======================================================================== */
+      function renderDirectory() {
+        const tbody = document.getElementById('vault-tbody');
+        const table = document.getElementById('vault-table');
+        const emptyBox = document.getElementById('empty-state');
+        const counterPill = document.getElementById('counter-pill');
+
+        const { total, filteredCount, list } = PrivateVault.getStatsAndFiltered(searchQuery, searchScope);
+        counterPill.textContent = `${filteredCount} de ${total} ${total === 1 ? 'registro' : 'registros'}`;
+
+        tbody.textContent = '';
+
+        if (filteredCount === 0) {
+          table.classList.add('hidden');
+          emptyBox.classList.remove('hidden');
+          if (total === 0) {
+            document.getElementById('empty-icon').textContent = '🗄️';
+            document.getElementById('empty-title').textContent = 'Directorio vacío';
+            document.getElementById('empty-desc').textContent =
+              'Registra tu primera página web o programa utilizando el formulario de la izquierda.';
+          } else {
+            document.getElementById('empty-icon').textContent = '🔎';
+            document.getElementById('empty-title').textContent = 'Sin coincidencias';
+            document.getElementById('empty-desc').textContent =
+              'Ningún registro coincide con tu búsqueda actual.';
+          }
+          return;
+        }
+
+        table.classList.remove('hidden');
+        emptyBox.classList.add('hidden');
+
+        const editingId = PrivateVault.getEditingId();
+        const q = searchQuery.trim();
+
+        list.forEach((item) => {
+          const tr = document.createElement('tr');
+          if (editingId === item.id) tr.className = 'is-editing';
+
+          // Columna 1: Tipo
+          const tdType = document.createElement('td');
+          tdType.setAttribute('data-label', 'Tipo');
+          const badge = document.createElement('span');
+          badge.className = item.type === 'app' ? 'type-badge badge-app' : 'type-badge badge-web';
+          badge.textContent = item.type === 'app' ? '💻 Programa' : '🌐 Web';
+          tdType.appendChild(badge);
+
+          // Columna 2: Página web o programa + notas
+          const tdName = document.createElement('td');
+          tdName.setAttribute('data-label', 'Página web o programa');
+          const titleSpan = document.createElement('span');
+          titleSpan.className = 'entry-title';
+          const hlName = searchScope === 'all' || searchScope === 'name' ? q : '';
+          titleSpan.appendChild(buildHighlightedFragment(item.name, hlName));
+          tdName.appendChild(titleSpan);
+
+          if (item.notes) {
+            const notesSpan = document.createElement('span');
+            notesSpan.className = 'entry-notes';
+            const hlNotes = searchScope === 'all' ? q : '';
+            notesSpan.appendChild(buildHighlightedFragment(item.notes, hlNotes));
+            tdName.appendChild(notesSpan);
+          }
+
+          // Columna 3: Correo electrónico
+          const tdEmail = document.createElement('td');
+          tdEmail.setAttribute('data-label', 'Correo electrónico');
+          const emailBox = document.createElement('div');
+          emailBox.className = 'inline-cell';
+          const emailSpan = document.createElement('span');
+          emailSpan.className = 'email-val';
+          const hlEmail = searchScope === 'all' || searchScope === 'email' ? q : '';
+          emailSpan.appendChild(buildHighlightedFragment(item.email, hlEmail));
+
+          const copyEmailBtn = document.createElement('button');
+          copyEmailBtn.type = 'button';
+          copyEmailBtn.className = 'action-icon-btn';
+          copyEmailBtn.title = 'Copiar correo electrónico';
+          copyEmailBtn.textContent = '📋';
+          copyEmailBtn.addEventListener('click', () => copyPlainWithToast(item.email, 'Correo electrónico'));
+
+          emailBox.appendChild(emailSpan);
+          emailBox.appendChild(copyEmailBtn);
+          tdEmail.appendChild(emailBox);
+
+          // Columna 4: Clave (SOLO texto plano si el usuario pulsó 👁️ en esta fila)
+          const tdPass = document.createElement('td');
+          tdPass.setAttribute('data-label', 'Clave');
+          const passBox = document.createElement('div');
+          passBox.className = 'inline-cell';
+
+          const secretEl = document.createElement('span');
+          if (item.isRevealed && item.revealedSecret !== null) {
+            secretEl.className = 'secret-box';
+            const hlPass = searchScope === 'all' || searchScope === 'password' ? q : '';
+            secretEl.appendChild(buildHighlightedFragment(item.revealedSecret, hlPass));
+          } else {
+            secretEl.className = 'secret-box masked';
+            secretEl.textContent = '••••••••••••';
+          }
+          passBox.appendChild(secretEl);
+
+          if (item.isRevealed) {
+            const timerTag = document.createElement('span');
+            timerTag.className = 'reveal-timer-badge';
+            timerTag.id = `rev-timer-${item.id}`;
+            timerTag.textContent = `${item.revealRemaining}s`;
+            passBox.appendChild(timerTag);
+          }
+
+          const toggleEyeBtn = document.createElement('button');
+          toggleEyeBtn.type = 'button';
+          toggleEyeBtn.className = 'action-icon-btn';
+          toggleEyeBtn.title = item.isRevealed ? 'Ocultar clave' : `Mostrar clave (${REVEAL_SECONDS}s)`;
+          toggleEyeBtn.textContent = item.isRevealed ? '🙈' : '👁️';
+          toggleEyeBtn.addEventListener('click', () => {
+            if (item.isRevealed) {
+              PrivateVault.hideSecret(item.id);
+              renderDirectory();
+            } else {
+              PrivateVault.revealSecret(
+                item.id,
+                (secLeft) => {
+                  const badgeEl = document.getElementById(`rev-timer-${item.id}`);
+                  if (badgeEl) badgeEl.textContent = `${secLeft}s`;
+                },
+                () => renderDirectory()
+              );
+              renderDirectory();
+            }
+          });
+
+          const copyPassBtn = document.createElement('button');
+          copyPassBtn.type = 'button';
+          copyPassBtn.className = 'action-icon-btn';
+          copyPassBtn.title = 'Copiar clave al portapapeles';
+          copyPassBtn.textContent = '📋';
+          copyPassBtn.addEventListener('click', () => {
+            const sec = PrivateVault.getSecretForId(item.id);
+            if (sec !== null) copySecretWithAutoWipe(sec, 'Clave');
+          });
+
+          passBox.appendChild(toggleEyeBtn);
+          passBox.appendChild(copyPassBtn);
+          tdPass.appendChild(passBox);
+
+          // Columna 5: Acciones de edición/borrado
+          const tdActions = document.createElement('td');
+          tdActions.className = 'td-actions';
+          const actRow = document.createElement('div');
+          actRow.className = 'row-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'action-icon-btn';
+          editBtn.title = 'Editar registro';
+          editBtn.textContent = '✏️';
+          editBtn.addEventListener('click', () => beginEditEntry(item.id));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'action-icon-btn danger';
+          delBtn.title = 'Eliminar registro';
+          delBtn.textContent = '🗑️';
+          delBtn.addEventListener('click', async () => {
+            const ok = await askConfirm(
+              'Eliminar registro',
+              `¿Deseas eliminar "${item.name}" (${item.email}) de forma permanente?`,
+              'Eliminar'
+            );
+            if (ok) {
+              PrivateVault.deleteEntry(item.id);
+              if (PrivateVault.getEditingId() === null) resetEntryForm();
+              await StorageManager.saveCurrentVault();
+              renderDirectory();
+              showToast('Registro eliminado', 'success');
+            }
+          });
+
+          actRow.appendChild(editBtn);
+          actRow.appendChild(delBtn);
+          tdActions.appendChild(actRow);
+
+          tr.appendChild(tdType);
+          tr.appendChild(tdName);
+          tr.appendChild(tdEmail);
+          tr.appendChild(tdPass);
+          tr.appendChild(tdActions);
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      /* ========================================================================
+         8. FORMULARIO DE ALTA Y EDICIÓN
+         ======================================================================== */
+      function setCategoryUI(cat) {
+        document.getElementById('field-type').value = cat;
+        document.getElementById('btn-type-web').classList.toggle('active', cat === 'web');
+        document.getElementById('btn-type-app').classList.toggle('active', cat === 'app');
+      }
+
+      function updateEntropyMeter(pwd) {
+        const bars = [1, 2, 3, 4].map((n) => document.getElementById(`ebar-${n}`));
+        const label = document.getElementById('entropy-label');
+        bars.forEach((b) => (b.style.backgroundColor = 'var(--border-default)'));
+
+        if (!pwd) {
+          label.textContent = 'Sin clave';
+          label.style.color = 'var(--text-muted)';
+          return;
+        }
+
+        let pool = 0;
+        if (/[a-z]/.test(pwd)) pool += 26;
+        if (/[A-Z]/.test(pwd)) pool += 26;
+        if (/[0-9]/.test(pwd)) pool += 10;
+        if (/[^A-Za-z0-9]/.test(pwd)) pool += 32;
+
+        const entropyBits = Math.round(pwd.length * Math.log2(Math.max(pool, 1)));
+        let level = 1;
+        if (entropyBits >= 85) level = 4;
+        else if (entropyBits >= 60) level = 3;
+        else if (entropyBits >= 38) level = 2;
+
+        const palette = [
+          { color: '#ef4444', text: `Débil (${entropyBits}b)` },
+          { color: '#f59e0b', text: `Media (${entropyBits}b)` },
+          { color: '#38bdf8', text: `Fuerte (${entropyBits}b)` },
+          { color: '#10b981', text: `Blindada (${entropyBits}b)` }
+        ];
+
+        const info = palette[level - 1];
+        for (let i = 0; i < level; i++) bars[i].style.backgroundColor = info.color;
+        label.textContent = info.text;
+        label.style.color = info.color;
+      }
+
+      function resetEntryForm() {
+        PrivateVault.setEditingId(null);
+        document.getElementById('form-entry').reset();
+        document.getElementById('field-id').value = '';
+        document.getElementById('field-pass').type = 'password';
+        setCategoryUI('web');
+        updateEntropyMeter('');
+
+        document.getElementById('form-heading').textContent = '➕ Nuevo Registro';
+        document.getElementById('btn-save-entry').textContent = '💾 Guardar Registro';
+        document.getElementById('btn-cancel-edit').classList.add('hidden');
+      }
+
+      function beginEditEntry(id) {
+        const entry = PrivateVault.getEntryById(id);
+        if (!entry) return;
+
+        PrivateVault.setEditingId(id);
+        document.getElementById('field-id').value = entry.id;
+        setCategoryUI(entry.type || 'web');
+        document.getElementById('field-name').value = entry.name;
+        document.getElementById('field-email').value = entry.email;
+        document.getElementById('field-pass').value = entry.password;
+        document.getElementById('field-pass').type = 'password';
+        document.getElementById('field-notes').value = entry.notes || '';
+        updateEntropyMeter(entry.password);
+
+        document.getElementById('form-heading').textContent = '✏️ Editar Registro';
+        document.getElementById('btn-save-entry').textContent = '✅ Actualizar Registro';
+        document.getElementById('btn-cancel-edit').classList.remove('hidden');
+
+        renderDirectory();
+        document.getElementById('field-name').focus();
+      }
+
+      /* ========================================================================
+         9. FLUJO DE DESBLOQUEO, CONCILIACIÓN Y BLOQUEO TOTAL
+         ======================================================================== */
+      function initLockInterface() {
+        const cryptoText = document.getElementById('pill-crypto-text');
+        const headerCrypto = document.getElementById('header-crypto-badge');
+        if (CryptoCore.hasWebCrypto()) {
+          cryptoText.textContent = 'Motor Primario: PBKDF2 (210k) + AES-GCM 256-bit';
+          headerCrypto.textContent = 'AES-GCM 256-bit (WebCrypto)';
+        } else {
+          cryptoText.textContent = 'Motor Local: PBKDF2-SHA256 (50k) + CTR-HMAC';
+          headerCrypto.textContent = 'PBKDF2-CTR-HMAC (JS Local)';
+        }
+
+        const storageOk = StorageManager.isLocalStorageAvailable();
+        const storagePill = document.getElementById('pill-storage');
+        const storageText = document.getElementById('pill-storage-text');
+        const headerStorage = document.getElementById('header-storage-badge');
+
+        if (storageOk) {
+          storagePill.classList.remove('warning');
+          storageText.textContent = 'Almacenamiento localStorage disponible';
+          headerStorage.textContent = 'localStorage activo';
+        } else {
+          storagePill.classList.add('warning');
+          storageText.textContent = 'Modo sin localStorage (usa Descargar HTML para guardar)';
+          headerStorage.textContent = 'Modo portable (sin localStorage)';
+        }
+
+        const emb = StorageManager.readEmbedded();
+        const loc = StorageManager.readLocal();
+        const hasAny = Boolean(emb || loc);
+
+        document.getElementById('lock-error').classList.add('hidden');
+        const formUnlock = document.getElementById('form-unlock');
+        const formSetup = document.getElementById('form-setup');
+
+        if (hasAny) {
+          document.getElementById('lock-title').textContent = 'Bóveda Protegida';
+          document.getElementById('lock-subtitle').textContent =
+            'Introduce tu clave maestra para descifrar tus claves en memoria';
+          formUnlock.classList.remove('hidden');
+          formSetup.classList.add('hidden');
+          setTimeout(() => document.getElementById('input-unlock-pass').focus(), 40);
+        } else {
+          document.getElementById('lock-title').textContent = 'Configurar Clave Maestra';
+          document.getElementById('lock-subtitle').textContent =
+            'Crea una clave maestra para cifrar tu directorio offline';
+          formSetup.classList.remove('hidden');
+          formUnlock.classList.add('hidden');
+          setTimeout(() => document.getElementById('input-setup-pass').focus(), 40);
+        }
+      }
+
+      function showLockError(msg) {
+        const box = document.getElementById('lock-error');
+        document.getElementById('lock-error-text').textContent = msg;
+        box.classList.remove('hidden');
+      }
+
+      function enterUnlockedWorkspace(password, entries) {
+        PrivateVault.unlock(password, entries);
+
+        document.getElementById('input-unlock-pass').value = '';
+        document.getElementById('input-setup-pass').value = '';
+        document.getElementById('input-setup-confirm').value = '';
+
+        searchQuery = '';
+        searchScope = 'all';
+        document.getElementById('input-search').value = '';
+        document.getElementById('btn-clear-search').classList.add('hidden');
+        document.querySelectorAll('.scope-tab').forEach((t) => {
+          t.classList.toggle('active', t.dataset.scope === 'all');
+        });
+
+        resetEntryForm();
+
+        document.getElementById('lock-screen').classList.add('hidden');
+        document.getElementById('app-main').classList.remove('hidden');
+
+        renderDirectory();
+        resetInactivityTimer();
+      }
+
+      function executeLock(reasonToast = 'Bóveda bloqueada y memoria limpiada') {
+        if (inactivityTimer) clearTimeout(inactivityTimer);
+        PrivateVault.lock();
+
+        // Vaciar completamente el DOM de registros y formularios
+        document.getElementById('vault-tbody').textContent = '';
+        resetEntryForm();
+        document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
+
+        document.getElementById('app-main').classList.add('hidden');
+        document.getElementById('lock-screen').classList.remove('hidden');
+        initLockInterface();
+        showToast(reasonToast, 'success');
+      }
+
+      /* ========================================================================
+         10. EXPORTACIÓN HTML BLINDADA (BASADA EN PRISTINE_HTML) Y BACKUPS JSON
+         ======================================================================== */
+      async function downloadSelfContainedHTML() {
+        const envelope = await StorageManager.saveCurrentVault();
+        if (!envelope) return;
+
+        // Reemplaza únicamente el contenido de <script id="embedded-vault"> sobre la plantilla limpia
+        const safeJson = JSON.stringify(envelope).replace(/<\/script>/gi, '<\\/script>');
+        const cleanHtmlOutput = PRISTINE_HTML.replace(
+          /(<script id="embedded-vault" type="application\/json">)[\s\S]*?(<\/script>)/i,
+          `$1${safeJson}$2`
+        );
+
+        const blob = new Blob([cleanHtmlOutput], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `Boveda_Offline_Blindada_${dateTag}.html`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast('HTML descargado con datos cifrados y cero texto plano', 'success');
+      }
+
+      async function exportEncryptedJSON() {
+        const envelope = await StorageManager.saveCurrentVault();
+        if (!envelope) return;
+
+        const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `boveda_respaldo_${dateTag}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast('Copia de seguridad cifrada (.json) exportada', 'success');
+      }
+
+      /* ========================================================================
+         11. INICIALIZACIÓN DE EVENTOS
+         ======================================================================== */
+      document.addEventListener('DOMContentLoaded', () => {
+        initLockInterface();
+
+        // Monitor de actividad para auto-bloqueo
+        ['click', 'keydown', 'mousemove', 'touchstart'].forEach((evt) => {
+          document.addEventListener(evt, resetInactivityTimer, { passive: true });
+        });
+
+        document.getElementById('select-autolock').addEventListener('change', (e) => {
+          autoLockMs = Number(e.target.value);
+          resetInactivityTimer();
+          showToast(
+            autoLockMs > 0
+              ? `Auto-bloqueo ajustado a ${autoLockMs / 60000} min`
+              : 'Auto-bloqueo por inactividad desactivado',
+            'success'
+          );
+        });
+
+        // Visores de contraseña en formularios
+        document.querySelectorAll('[data-eye]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const inp = document.getElementById(btn.dataset.eye);
+            if (!inp) return;
+            const show = inp.type === 'password';
+            inp.type = show ? 'text' : 'password';
+            btn.textContent = show ? '🙈' : '👁️';
+          });
+        });
+
+        // Cerrar modales
+        document.querySelectorAll('[data-close]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.getElementById(btn.dataset.close).classList.add('hidden');
+          });
+        });
+
+        // Creación inicial de bóveda
+        document.getElementById('form-setup').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const p1 = document.getElementById('input-setup-pass').value;
+          const p2 = document.getElementById('input-setup-confirm').value;
+
+          if (p1.length < 4) {
+            showLockError('La clave maestra debe tener al menos 4 caracteres.');
+            return;
+          }
+          if (p1 !== p2) {
+            showLockError('Las claves introducidas no coinciden.');
+            return;
+          }
+
+          const btn = document.getElementById('btn-setup-submit');
+          btn.disabled = true;
+          try {
+            enterUnlockedWorkspace(p1, []);
+            await StorageManager.saveCurrentVault();
+            showToast('Bóveda cifrada creada correctamente', 'success');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+        // Desbloqueo y conciliación de fuentes (Embedded HTML vs localStorage)
+        document.getElementById('form-unlock').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const pwd = document.getElementById('input-unlock-pass').value;
+          const emb = StorageManager.readEmbedded();
+          const loc = StorageManager.readLocal();
+
+          if (!emb && !loc) {
+            initLockInterface();
+            return;
+          }
+
+          const btn = document.getElementById('btn-unlock-submit');
+          btn.disabled = true;
+          document.getElementById('lock-error').classList.add('hidden');
+
+          try {
+            let decEmb = null;
+            let decLoc = null;
+
+            if (emb) {
+              try {
+                decEmb = await CryptoCore.decryptVault(emb, pwd);
+              } catch (errEmb) {
+                decEmb = null;
+              }
+            }
+
+            if (loc) {
+              try {
+                decLoc = await CryptoCore.decryptVault(loc, pwd);
+              } catch (errLoc) {
+                decLoc = null;
+              }
+            }
+
+            if (!decEmb && !decLoc) {
+              throw new Error('Clave incorrecta.');
+            }
+
+            // Si solo existe una fuente válida, entrar directamente
+            if (decEmb && !decLoc) {
+              enterUnlockedWorkspace(pwd, decEmb.entries);
+              await StorageManager.saveCurrentVault();
+              showToast(`Bóveda cargada desde archivo (${decEmb.entries.length} registros)`, 'success');
+              return;
+            }
+
+            if (decLoc && !decEmb) {
+              enterUnlockedWorkspace(pwd, decLoc.entries);
+              showToast(`Bóveda desbloqueada (${decLoc.entries.length} registros)`, 'success');
+              return;
+            }
+
+            // Ambas fuentes son válidas con la misma clave: comparar marcas temporales
+            if (decEmb.updatedAt === decLoc.updatedAt) {
+              enterUnlockedWorkspace(pwd, decLoc.entries);
+              showToast(`Bóveda desbloqueada (${decLoc.entries.length} registros)`, 'success');
+              return;
+            }
+
+            // Diferentes versiones detectadas -> mostrar modal de conciliación
+            enterUnlockedWorkspace(pwd, decLoc.entries);
+            const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString() : 'Sin fecha');
+            document.getElementById('rec-info-embedded').textContent =
+              `📄 Archivo HTML: ${decEmb.entries.length} registros (${fmtDate(decEmb.updatedAt)})`;
+            document.getElementById('rec-info-local').textContent =
+              `🌐 Navegador (localStorage): ${decLoc.entries.length} registros (${fmtDate(decLoc.updatedAt)})`;
+
+            const recModal = document.getElementById('modal-reconcile');
+            recModal.classList.remove('hidden');
+
+            document.getElementById('btn-rec-use-local').onclick = async () => {
+              PrivateVault.replaceAll(decLoc.entries);
+              await StorageManager.saveCurrentVault();
+              renderDirectory();
+              recModal.classList.add('hidden');
+              showToast('Se mantuvo la versión del navegador', 'success');
+            };
+
+            document.getElementById('btn-rec-use-embedded').onclick = async () => {
+              PrivateVault.replaceAll(decEmb.entries);
+              await StorageManager.saveCurrentVault();
+              renderDirectory();
+              recModal.classList.add('hidden');
+              showToast('Se cargó la versión del archivo HTML', 'success');
+            };
+
+            document.getElementById('btn-rec-merge').onclick = async () => {
+              PrivateVault.replaceAll(decLoc.entries);
+              const res = PrivateVault.mergeEntries(decEmb.entries);
+              await StorageManager.saveCurrentVault();
+              renderDirectory();
+              recModal.classList.add('hidden');
+              showToast(`Fusión completada (+${res.added} añadidos, ${res.updated} actualizados)`, 'success');
+            };
+          } catch (err) {
+            showLockError('Clave maestra incorrecta. No se pudo descifrar la bóveda.');
+            document.getElementById('input-unlock-pass').select();
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+        // Selector de tipo (Web / Programa)
+        document.getElementById('btn-type-web').addEventListener('click', () => setCategoryUI('web'));
+        document.getElementById('btn-type-app').addEventListener('click', () => setCategoryUI('app'));
+
+        // Medidor de entropía en tiempo real
+        document.getElementById('field-pass').addEventListener('input', (e) => {
+          updateEntropyMeter(e.target.value);
+        });
+
+        // Modal Generador CSPRNG
+        const refreshCSPRNGPreview = () => {
+          const len = Number(document.getElementById('csprng-length').value);
+          document.getElementById('csprng-length-val').textContent = `${len} caracteres`;
+          const opts = {
+            upper: document.getElementById('chk-upper').checked,
+            lower: document.getElementById('chk-lower').checked,
+            nums: document.getElementById('chk-nums').checked,
+            syms: document.getElementById('chk-syms').checked
+          };
+          document.getElementById('csprng-output').textContent = generateCSPRNGPassword(len, opts);
+        };
+
+        document.getElementById('btn-open-csprng').addEventListener('click', () => {
+          refreshCSPRNGPreview();
+          document.getElementById('modal-csprng').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-csprng-regen').addEventListener('click', refreshCSPRNGPreview);
+        document.getElementById('csprng-length').addEventListener('input', refreshCSPRNGPreview);
+        ['chk-upper', 'chk-lower', 'chk-nums', 'chk-syms'].forEach((id) => {
+          document.getElementById(id).addEventListener('change', refreshCSPRNGPreview);
+        });
+
+        document.getElementById('btn-csprng-use').addEventListener('click', () => {
+          const generated = document.getElementById('csprng-output').textContent;
+          const passField = document.getElementById('field-pass');
+          passField.value = generated;
+          passField.type = 'text';
+          updateEntropyMeter(generated);
+          document.getElementById('modal-csprng').classList.add('hidden');
+          showToast('Clave CSPRNG aplicada al formulario', 'success');
+        });
+
+        // Guardar o actualizar registro
+        document.getElementById('form-entry').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const existingId = document.getElementById('field-id').value;
+          const type = document.getElementById('field-type').value;
+          const name = document.getElementById('field-name').value.trim();
+          const email = document.getElementById('field-email').value.trim();
+          const password = document.getElementById('field-pass').value;
+          const notes = document.getElementById('field-notes').value.trim();
+
+          if (!name || !email || !password) {
+            showToast('Completa todas las casillas obligatorias', 'warning');
+            return;
+          }
+
+          const now = new Date().toISOString();
+          if (existingId) {
+            PrivateVault.upsertEntry({
+              id: existingId,
+              type,
+              name,
+              email,
+              password,
+              notes,
+              updatedAt: now
+            });
+            showToast('Registro actualizado y re-cifrado con nuevo IV', 'success');
+          } else {
+            const rndHex = CryptoCore.toBase64(CryptoCore.randomBytes(6)).replace(/[^a-zA-Z0-9]/g, '');
+            PrivateVault.upsertEntry({
+              id: `rec_${Date.now()}_${rndHex}`,
+              type,
+              name,
+              email,
+              password,
+              notes,
+              createdAt: now,
+              updatedAt: now
+            });
+            showToast('Registro guardado y cifrado', 'success');
+          }
+
+          await StorageManager.saveCurrentVault();
+          resetEntryForm();
+          renderDirectory();
+        });
+
+        document.getElementById('btn-cancel-edit').addEventListener('click', () => {
+          resetEntryForm();
+          renderDirectory();
+        });
+
+        // Buscador sincronizado en tiempo real
+        const searchField = document.getElementById('input-search');
+        const clearSearchBtn = document.getElementById('btn-clear-search');
+
+        searchField.addEventListener('input', (e) => {
+          searchQuery = e.target.value;
+          clearSearchBtn.classList.toggle('hidden', !searchQuery);
+          renderDirectory();
+        });
+
+        clearSearchBtn.addEventListener('click', () => {
+          searchQuery = '';
+          searchField.value = '';
+          clearSearchBtn.classList.add('hidden');
+          renderDirectory();
+          searchField.focus();
+        });
+
+        document.querySelectorAll('.scope-tab').forEach((tab) => {
+          tab.addEventListener('click', () => {
+            searchScope = tab.dataset.scope;
+            document.querySelectorAll('.scope-tab').forEach((t) => t.classList.remove('active'));
+            tab.classList.add('active');
+            renderDirectory();
+          });
+        });
+
+        // Controles de cabecera
+        document.getElementById('btn-lock-now').addEventListener('click', () => executeLock());
+        document.getElementById('btn-wipe-clipboard').addEventListener('click', () => wipeClipboardNow(false));
+        document.getElementById('btn-download-html').addEventListener('click', downloadSelfContainedHTML);
+        document.getElementById('btn-export-json').addEventListener('click', exportEncryptedJSON);
+
+        // Cambio de clave maestra atómico
+        document.getElementById('btn-open-change-master').addEventListener('click', () => {
+          document.getElementById('form-change-master').reset();
+          document.getElementById('modal-change-master').classList.remove('hidden');
+          setTimeout(() => document.getElementById('cm-old').focus(), 40);
+        });
+
+        document.getElementById('form-change-master').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const oldPwd = document.getElementById('cm-old').value;
+          const newPwd = document.getElementById('cm-new').value;
+          const repPwd = document.getElementById('cm-rep').value;
+
+          if (oldPwd !== PrivateVault.getMasterPassword()) {
+            showToast('La clave maestra actual no coincide', 'error');
+            return;
+          }
+          if (newPwd.length < 4) {
+            showToast('La nueva clave debe tener al menos 4 caracteres', 'warning');
+            return;
+          }
+          if (newPwd !== repPwd) {
+            showToast('Las nuevas claves no coinciden', 'error');
+            return;
+          }
+
+          const btn = document.getElementById('btn-cm-submit');
+          btn.disabled = true;
+          try {
+            PrivateVault.setMasterPassword(newPwd);
+            await StorageManager.saveCurrentVault();
+            document.getElementById('modal-change-master').classList.add('hidden');
+            showToast('Clave maestra cambiada y bóveda re-cifrada con nuevo Salt/IV', 'success');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+        // Importación de respaldo JSON
+        const triggerImport = () => {
+          const inp = document.getElementById('file-import-input');
+          inp.value = '';
+          inp.click();
+        };
+
+        document.getElementById('btn-import-json').addEventListener('click', triggerImport);
+        document.getElementById('btn-import-from-lock').addEventListener('click', triggerImport);
+
+        document.getElementById('file-import-input').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = async (ev) => {
+            try {
+              const envelope = JSON.parse(ev.target.result);
+              if (!envelope || typeof envelope !== 'object' || !envelope.ciphertext || !envelope.engine) {
+                throw new Error('Formato JSON inválido.');
+              }
+
+              if (!PrivateVault.isUnlocked()) {
+                StorageManager.writeLocal(envelope);
+                const embNode = document.getElementById('embedded-vault');
+                if (embNode) embNode.textContent = JSON.stringify(envelope);
+                initLockInterface();
+                showToast('Respaldo cargado. Introduce su clave maestra para descifrar.', 'success');
+                return;
+              }
+
+              // Si está desbloqueada, intentar descifrar con la clave actual
+              try {
+                const dec = await CryptoCore.decryptVault(envelope, PrivateVault.getMasterPassword());
+                pendingImportEnvelope = dec.entries;
+                document.getElementById('imp-summary-text').textContent =
+                  `El archivo contiene ${dec.entries.length} registros cifrados válidos.`;
+                document.getElementById('modal-import-mode').classList.remove('hidden');
+              } catch (diffPassErr) {
+                // Copia cifrada con otra clave maestra: cargar y bloquear para pedir su clave
+                StorageManager.writeLocal(envelope);
+                const embNode = document.getElementById('embedded-vault');
+                if (embNode) embNode.textContent = JSON.stringify(envelope);
+                executeLock('Copia cargada con otra clave maestra. Desbloquéala para abrir.');
+              }
+            } catch (err) {
+              showToast('El archivo seleccionado no es una copia cifrada válida', 'error');
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        document.getElementById('btn-imp-merge').addEventListener('click', async () => {
+          if (!pendingImportEnvelope) return;
+          const res = PrivateVault.mergeEntries(pendingImportEnvelope);
+          pendingImportEnvelope = null;
+          await StorageManager.saveCurrentVault();
+          renderDirectory();
+          document.getElementById('modal-import-mode').classList.add('hidden');
+          showToast(`Fusión completada (+${res.added} nuevos, ${res.updated} actualizados)`, 'success');
+        });
+
+        document.getElementById('btn-imp-replace').addEventListener('click', async () => {
+          if (!pendingImportEnvelope) return;
+          PrivateVault.replaceAll(pendingImportEnvelope);
+          pendingImportEnvelope = null;
+          await StorageManager.saveCurrentVault();
+          renderDirectory();
+          document.getElementById('modal-import-mode').classList.add('hidden');
+          showToast('Bóveda reemplazada con la copia importada', 'success');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
